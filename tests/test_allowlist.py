@@ -10,7 +10,7 @@ import threading
 import pytest
 import sys
 sys.path.insert(0, str(Path(__file__).parents[1]))
-from allowlist import Allowlist
+from allowlist import Allowlist, EntryRefused, shared
 from activity import Activity
 from core_api import start_api
 
@@ -58,6 +58,68 @@ def raw(origin='updates@example.org', auth='receiver.example.org; dmarc=pass hea
 ])
 def test_sender_auth(policy, origin, auth, expected):
     assert policy.decision(raw(origin, auth), 'receiver.example.org') == expected
+
+
+PASS = 'receiver.example.org; dmarc=pass header.from='
+
+
+def test_wildcard_covers_one_authenticated_domain(policy):
+    policy.edit(changes={'address': '*@Example.net'})
+    def decide(origin, domain):
+        return policy.decision(raw(origin, PASS + domain), 'receiver.example.org')
+    assert decide('anyone@example.net', 'example.net') is None
+    assert decide('Someone Else <Other@EXAMPLE.NET>', 'example.net') is None
+    assert decide('anyone@example.net', 'example.org') == 'sender_not_verified'
+    for origin in ('a@mail.example.net', 'a@example.net.evil.org', 'a@notexample.net', 'other@example.org'):
+        assert decide(origin, origin.rsplit('@')[1]) == 'sender_not_allowlisted'
+    entry = next(e for e in policy.list()['entries'] if e['address'] == '*@example.net')
+    assert entry['match_count'] == 2
+    policy.edit(entry['id'], {'expires_at': (datetime.now(timezone.utc) - timedelta(seconds=1)).isoformat()})
+    assert decide('anyone@example.net', 'example.net') == 'sender_not_allowlisted'
+
+
+def test_exact_entry_takes_the_match_until_it_expires(policy):
+    exact = policy.list()['entries'][0]
+    wildcard = policy.edit(changes={'address': '*@example.org'})
+    def counts():
+        found = {e['id']: e['match_count'] for e in policy.list()['entries']}
+        return found[exact['id']], found[wildcard['id']]
+    assert policy.decision(raw(), 'receiver.example.org') is None
+    assert counts() == (1, 0)
+    policy.edit(exact['id'], {'expires_at': (datetime.now(timezone.utc) - timedelta(seconds=1)).isoformat()})
+    assert policy.decision(raw(), 'receiver.example.org') is None
+    assert counts() == (1, 1)
+
+
+@pytest.mark.parametrize('domain', ['gmail.com', 'GMail.com', 'outlook.com', 'outlook.com.br', 'yahoo.co.uk', 'hotmail.fr', 'icloud.com', 'proton.me', 'substack.com'])
+def test_shared_domains_need_exact_addresses(policy, domain):
+    with pytest.raises(EntryRefused, match='exact address'):
+        policy.edit(changes={'address': '*@' + domain})
+    item = policy.list()['entries'][0]
+    with pytest.raises(EntryRefused):
+        policy.edit(item['id'], {'address': '*@' + domain})
+    policy.edit(changes={'address': 'friend@' + domain})
+    assert policy.decision(raw('friend@' + domain, PASS + domain.lower()), 'receiver.example.org') is None
+    assert policy.decision(raw('stranger@' + domain, PASS + domain.lower()), 'receiver.example.org') == 'sender_not_allowlisted'
+
+
+@pytest.mark.parametrize('domain', ['umd.edu', 'google.com', 'live.example.com', 'yahoo.example.org', 'notgmail.com'])
+def test_organisation_domains_are_not_shared(domain):
+    assert not shared(domain)
+
+
+def test_partial_wildcards_are_refused(policy):
+    for value in ('news*@example.org', '**@example.org', '*@*.example.org', '*', '@example.org'):
+        with pytest.raises(ValueError):
+            policy.edit(changes={'address': value})
+
+
+def test_shared_wildcard_from_an_earlier_release_is_inert(policy):
+    data = policy.list()
+    data['entries'].append(dict(data['entries'][0], id='aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', address='*@gmail.com'))
+    policy.path.write_text(json.dumps(data))
+    assert policy.decision(raw('stranger@gmail.com', PASS + 'gmail.com'), 'receiver.example.org') == 'sender_not_allowlisted'
+    assert policy.decision(raw(), 'receiver.example.org') is None
 
 
 def test_trust_boundary_and_expiry(policy):

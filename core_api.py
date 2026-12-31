@@ -16,6 +16,7 @@ import time
 from urllib.parse import urlsplit, parse_qs
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from access import AccessJWT
+from allowlist import EntryRefused
 from action_log import PublicError
 
 
@@ -518,6 +519,8 @@ class APIHandler(http.server.BaseHTTPRequestHandler):
             self.dispatch()
         except KeyError:
             self.reply(404, {'error': 'Not found'})
+        except EntryRefused as error:
+            self.reply(400, {'error': str(error)})
         except ValueError as error:
             if str(error) == 'Address already exists':
                 self.reply(409, {'error': 'That address is already on the allowlist'})

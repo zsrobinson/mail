@@ -102,7 +102,8 @@ export function SenderFields({
           <FieldError>{errors.address}</FieldError>
         ) : (
           <FieldDescription>
-            One exact address. Authenticated mail from it can be read.
+            One address, or *@example.org for everyone at that domain.
+            Authenticated mail from it can be read.
           </FieldDescription>
         )}
       </Field>

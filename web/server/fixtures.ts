@@ -307,7 +307,7 @@ const SEED_ENTRIES: [string, string, number | null, number, number][] = [
   // address, note, expiry offset in days, added days ago, activity weight
   ["updates@example.org", "Shipping notices", null, 240, 0.9],
   ["receipts@example.net", "Order receipts", null, 182, 0.6],
-  ["alerts@status.example.com", "Service status alerts", null, 96, 0.45],
+  ["*@status.example.com", "Service status alerts", null, 96, 0.45],
   ["billing@example.org", "Invoices until the contract ends", 62, 26, 0.25],
   ["security@example.com", "Sign-in alerts", null, 19, 0.15],
   ["newsletter@example.net", "Weekly digest trial", -3, 40, 0.3],
@@ -539,7 +539,7 @@ function totalsOf(rows: ActivityRow[]): PeriodTotals {
 }
 
 const RELEASE = {
-  tag: "v0.4.2",
+  tag: "v0.5.0",
   commit: "0123456789abcdef0123456789abcdef01234567",
 }
 

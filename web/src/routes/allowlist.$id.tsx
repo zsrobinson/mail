@@ -419,7 +419,8 @@ function RemoveSender({ entry }: { entry: AllowlistEntry }) {
           onSuccess: () => {
             void navigate({ to: "/allowlist" })
             toast.success(`Removed ${entry.address}`, {
-              description: "Bodies from this address are refused again.",
+              description:
+                "Its mail is refused again unless another entry covers it.",
               duration: 10_000,
               action: {
                 label: "Undo",
