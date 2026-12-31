@@ -375,8 +375,8 @@ recorded as `added`.
     }
   },
   "about": {
-    "version": "0.5.0",
-    "release": { "tag": "v0.5.0", "commit": "<40 hex>" }
+    "version": "0.5.1",
+    "release": { "tag": "v0.5.1", "commit": "<40 hex>" }
   },
   "components": [
     {
