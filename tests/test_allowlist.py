@@ -230,7 +230,9 @@ def test_unarchive_requires_preview_token_and_consumes_it(api):
     assert post({'dry_run':False,'preview_token':value['preview_token']})[0] == 409
 
 
-def test_aggregate_auth_audit_reads_only_synthetic_headers(policy):
+@pytest.mark.parametrize('entry', ['updates@example.org', '*@example.org'])
+def test_aggregate_auth_audit_reads_only_synthetic_headers(policy, entry):
+    policy.edit(policy.list()['entries'][0]['id'], {'address': entry})
     from auth_audit import audit
     class Fake:
         def select(self, folder, readonly):

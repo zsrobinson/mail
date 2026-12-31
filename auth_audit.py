@@ -7,7 +7,7 @@ import os
 from pathlib import Path
 import stat
 import tempfile
-from allowlist import sender
+from allowlist import find_entry, sender
 from mail_mcp import connect, ok, sender_policy
 
 
@@ -15,7 +15,7 @@ def audit(client, policy, authserv, limit=1000):
     counts = dict(scanned=0, allowlisted_sender=0, authenticated_allowlisted=0,
                   unverified_allowlisted=0, with_authentication_results=0,
                   with_trusted_topmost=0, candidates=0)
-    entries = {entry['address'] for entry in policy.list()['entries']}
+    entries = policy.list()['entries']
     for folder in ('INBOX', 'Archive'):
         ok(client.select('"' + folder + '"', readonly=True))
         uids = ok(client.uid('SEARCH', None, 'ALL'))[0].split()
@@ -31,7 +31,7 @@ def audit(client, policy, authserv, limit=1000):
             counts['scanned'] += 1
             counts['with_authentication_results'] += bool(values)
             counts['with_trusted_topmost'] += bool(values and str(values[0]).split(';')[0].strip().lower() == authserv.lower())
-            if sender(headers) in entries:
+            if find_entry(entries, sender(headers)):
                 reason = policy.decision(raw, authserv, record=False)
                 if reason != 'sender_not_allowlisted':
                     counts['allowlisted_sender'] += 1
