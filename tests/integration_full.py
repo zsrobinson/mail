@@ -218,6 +218,9 @@ def main():
             status, value = request('/api/allowlist','POST',{'address':'new@example.org','note':'Synthetic','expires_at':None})
             assert status == 201
             ident = value['entry']['id']
+            assert request('/api/allowlist','POST',{'address':'*@example.net','note':'','expires_at':None})[0] == 201
+            status, value = request('/api/allowlist','POST',{'address':'*@gmail.com','note':'','expires_at':None})
+            assert status == 400 and 'gmail.com' in value['error'], (status, value)
             assert request('/api/allowlist/'+ident, 'PATCH', {'note':'Changed synthetic'})[0] == 200
             assert request('/api/allowlist/'+ident)[0] == 200
             history = [h['change'] for h in request('/api/allowlist/'+ident)[1]['history']]

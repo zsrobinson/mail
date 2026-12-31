@@ -286,8 +286,8 @@ shapes.
 }
 ```
 
-- `address` is one exact ASCII address, lower-cased. There are no domain-wide
-  entries.
+- `address` is one ASCII address, lower-cased, or `*@example.org` for everyone at
+  that exact domain. Subdomains need their own entry.
 - `matches` is the last 366 calendar days (UTC), oldest first, zero-filled.
   The UI charts 30 days, 90 days or the full year from it.
 - `history` is the newest 50 list changes across all entries. History items
@@ -298,7 +298,9 @@ shapes.
 Body `{ "address": string, "note": string, "expires_at": string | null }`.
 Returns `201` with `{ "entry": Entry }`, `409` for a duplicate address and
 `400` for an invalid address, a note over 1000 characters or a past expiry.
-The web server already rejects those, trims the note, lower-cases the address
+The core also answers `400`, with a message to show, for `*@` a domain where
+anyone can get an address, such as `*@gmail.com`. The web server already rejects
+the rest, trims the note, lower-cases the address
 and drops unknown fields. An expiry picked as a date is sent as 23:59:59 on
 that day in the viewer's own time zone, and the form says which zone.
 
@@ -373,8 +375,8 @@ recorded as `added`.
     }
   },
   "about": {
-    "version": "0.4.2",
-    "release": { "tag": "v0.4.2", "commit": "<40 hex>" }
+    "version": "0.5.0",
+    "release": { "tag": "v0.5.0", "commit": "<40 hex>" }
   },
   "components": [
     {

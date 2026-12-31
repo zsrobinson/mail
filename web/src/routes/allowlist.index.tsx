@@ -257,8 +257,8 @@ function AllowlistPage() {
             </EmptyTitle>
             {rows.length === 0 ? (
               <EmptyDescription>
-                Bodies are only returned for authenticated mail from addresses
-                on this list.
+                Bodies are only returned for authenticated mail from senders on
+                this list.
               </EmptyDescription>
             ) : null}
           </EmptyHeader>

@@ -33,6 +33,68 @@ def address(value):
     return value.lower()
 
 
+class EntryRefused(ValueError):
+    """A valid-looking entry the policy won't take. The message is safe to show."""
+
+
+# Domains where anyone can get an address, so a *@ entry would admit strangers.
+# DMARC and DKIM only prove the domain, which is no protection there.
+SHARED_DOMAINS = frozenset("""
+    gmail.com googlemail.com msn.com passport.com ymail.com rocketmail.com aim.com
+    icloud.com me.com mac.com privaterelay.appleid.com
+    proton.me protonmail.com protonmail.ch pm.me passmail.net passmail.com passinbox.com
+    fastmail.com fastmail.fm hey.com hushmail.com mail.com email.com usa.com inbox.com lycos.com
+    zoho.com zohomail.com zohomail.eu mailfence.com runbox.com riseup.net disroot.org
+    tuta.com tuta.io tutanota.com tutanota.de tutamail.com keemail.me
+    duck.com mozmail.com simplelogin.com simplelogin.co aleeas.com slmail.me anonaddy.com anonaddy.me addy.io
+    mailinator.com guerrillamail.com yopmail.com
+    comcast.net xfinity.com verizon.net att.net sbcglobal.net bellsouth.net cox.net charter.net
+    earthlink.net optonline.net optimum.net frontier.com frontiernet.net windstream.net juno.com netzero.net
+    shaw.ca rogers.com sympatico.ca telus.net videotron.ca
+    btinternet.com sky.com talktalk.net virginmedia.com ntlworld.com bigpond.com optusnet.com.au xtra.co.nz
+    web.de t-online.de freenet.de posteo.de mailbox.org bluewin.ch
+    orange.fr wanadoo.fr free.fr laposte.net sfr.fr libero.it virgilio.it tin.it
+    telenet.be skynet.be ziggo.nl kpnmail.nl seznam.cz wp.pl o2.pl onet.pl interia.pl
+    mail.ru bk.ru inbox.ru list.ru internet.ru rambler.ru ya.ru ukr.net
+    qq.com foxmail.com 163.com 126.com yeah.net sina.com sohu.com aliyun.com 139.com
+    naver.com hanmail.net daum.net rediffmail.com uol.com.br bol.com.br terra.com.br
+    googlegroups.com groups.io substack.com users.noreply.github.com
+""".split())
+# Providers with a domain per country, such as yahoo.co.uk and outlook.com.br.
+SHARED_BRANDS = re.compile(r'(?:yahoo|hotmail|outlook|live|gmx|aol|yandex)\.(?:(?:co|com)\.)?[a-z]{2,3}')
+
+
+def shared(domain):
+    return domain in SHARED_DOMAINS or SHARED_BRANDS.fullmatch(domain) is not None
+
+
+def approvable(value):
+    """Check a new or edited entry: one address, or *@domain for that exact domain.
+
+    Loading a store and matching mail don't call this, so an entry made before a
+    rule existed never makes the whole store unreadable.
+    """
+    value = address(value)
+    local, domain = value.rsplit('@', 1)
+    if local == '*':
+        if shared(domain):
+            raise EntryRefused(f'Anyone can get an address at {domain}. Add the exact address instead.')
+    elif '*' in local:
+        raise EntryRefused('Use * only on its own, like *@example.org')
+    return value
+
+
+def find_entry(entries, origin):
+    """The active entry that covers a sender. An exact address wins over *@domain."""
+    current = datetime.now(timezone.utc)
+    active = {e['address']: e for e in entries if not e.get('expires_at') or timestamp(e['expires_at']) > current}
+    if origin is None:
+        return None
+    domain = origin.rsplit('@', 1)[1]
+    # Checked again here: a *@gmail.com saved by an earlier release stays inert.
+    return active.get(origin) or (None if shared(domain) else active.get('*@' + domain))
+
+
 def sender(headers):
     values = headers.get_all('From', [])
     if len(values) != 1 or values[0].defects:
@@ -202,7 +264,7 @@ class Allowlist:
                     item = dict(id=str(uuid4()), added_at=now(), last_matched_at=None, match_count=0, matches=[], note='', expires_at=None)
                     data['entries'].append(item)
                 item.update(changes)
-                item['address'] = address(item.get('address'))
+                item['address'] = approvable(item.get('address'))
                 if not isinstance(item['note'], str) or len(item['note']) > 1000 or any(ord(c) < 32 for c in item['note']):
                     raise ValueError('Invalid note')
                 if item.get('expires_at'):
@@ -256,7 +318,7 @@ class Allowlist:
             origin = sender(headers)
             with self.lock:
                 data = self.list()
-                entry = next((e for e in data['entries'] if e['address'] == origin and (not e.get('expires_at') or timestamp(e['expires_at']) > datetime.now(timezone.utc))), None)
+                entry = find_entry(data['entries'], origin)
                 if not entry:
                     return 'sender_not_allowlisted'
                 if not authenticated(headers, origin.rsplit('@', 1)[1], authserv):

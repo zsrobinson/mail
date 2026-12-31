@@ -162,6 +162,12 @@ From addresses, lookalikes and expired approvals refuse that message. Other appr
 messages in the same batch still return. Refusals carry only message location and
 a short reason, never a body, snippet or attachment metadata.
 
+An entry is one address, or `*@example.org` for everyone at that exact domain.
+Subdomains need their own entry, and an exact address takes the match when both
+apply. `*@` is refused for domains where anyone can get an address, such as
+gmail.com: authentication only proves the domain. The list is `SHARED_DOMAINS` in
+`allowlist.py`, and it is checked when mail is read too.
+
 `MAIL_ALLOWLIST` names an owned regular mode-0600 JSON file inside a service-owned
 mode-0700 directory. A missing, corrupt, unreadable, linked or unsafe store refuses
 all body reads. The file is reloaded on inode/mtime/ctime/size changes. Initialize

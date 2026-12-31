@@ -9,14 +9,22 @@ import {
   parseActivityQuery,
 } from "../src/lib/validation.ts"
 
-test("addresses must be one exact ASCII address", () => {
-  for (const ok of ["a@example.org", "first.last+tag@mail.example.net"])
+test("addresses must be one ASCII address or *@domain", () => {
+  for (const ok of [
+    "a@example.org",
+    "first.last+tag@mail.example.net",
+    "*@example.org",
+  ])
     assert.equal(addressError(ok), null, ok)
   for (const bad of [
     "",
     "@example.org",
     "example.org",
     "a@localhost",
+    "*",
+    "*@*.example.org",
+    "news*@example.org",
+    "**@example.org",
     "a..b@example.org",
     ".a@example.org",
     "a.@example.org",

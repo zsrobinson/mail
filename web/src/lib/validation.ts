@@ -18,8 +18,9 @@ export const TOKEN_PATTERN = /^[A-Za-z0-9._~-]{1,512}$/
 export const NOTE_MAX = 1000
 export const ADDRESS_MAX = 254
 
-// One exact ASCII address. Deliberately conservative: no domain-wide entries,
-// display names, comments, quoted local parts or whitespace.
+// One ASCII address, or *@domain for everyone at that exact domain. No display
+// names, comments, quoted local parts or whitespace. The core also refuses
+// *@domain where anyone can get an address, and its message is shown.
 const ADDRESS =
   /^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]{1,64}@(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z]{2,63}$/
 
@@ -38,6 +39,8 @@ export function addressError(value: string) {
     address.includes(".@")
   )
     return "Enter one full address, like name@example.org"
+  if (address.includes("*") && !address.startsWith("*@"))
+    return "Use * only on its own, like *@example.org"
   return null
 }
 
