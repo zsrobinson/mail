@@ -539,7 +539,7 @@ function totalsOf(rows: ActivityRow[]): PeriodTotals {
 }
 
 const RELEASE = {
-  tag: "v0.5.0",
+  tag: "v0.5.1",
   commit: "0123456789abcdef0123456789abcdef01234567",
 }
 
